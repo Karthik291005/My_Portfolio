@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor'
 import { BufferAttribute, BufferGeometry } from 'three'
 import { CELL, HALF, cell, seeded } from '../lattice/geometry'
+import { revealPage } from '../components/stage/intro'
 import { live } from '../state/live'
 import { setState } from '../state/store'
 import { CAMERA_Z, FOV } from './layout'
@@ -40,6 +41,11 @@ function Dust({ reach }: { reach: number }) {
   return <points geometry={geometry} material={dustMaterial} frustumCulled={false} renderOrder={-1} />
 }
 
+const onLost = () => {
+  revealPage()
+  setState({ scene: 'off', intro: 'done' })
+}
+
 export default function Universe({ playIntro }: { playIntro: boolean }) {
   const small = window.innerWidth < 768
   const best = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75)
@@ -64,7 +70,7 @@ export default function Universe({ playIntro }: { playIntro: boolean }) {
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       events={() => ({ enabled: false, priority: 0 })}
       onCreated={({ gl }) => {
-        gl.domElement.addEventListener('webglcontextlost', () => setState({ scene: 'off', intro: 'done' }), { once: true })
+        gl.domElement.addEventListener('webglcontextlost', onLost, { once: true })
         setState({ scene: 'on' })
       }}
     >

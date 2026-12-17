@@ -1,11 +1,14 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
-import { prefersReducedMotion, storage } from '../../hooks/environment'
-import { live } from '../../state/live'
+import { storage } from '../../hooks/environment'
 import { setState, useStore } from '../../state/store'
+import { prepareIntro, revealPage } from './intro'
 
 const Universe = lazy(() => import('../../three/Universe'))
 
-const turnOff = () => setState({ scene: 'off', intro: 'done' })
+const turnOff = () => {
+  revealPage()
+  setState({ scene: 'off', intro: 'done' })
+}
 
 /** Anything that fails in the 3D layer leaves a complete, working page behind. */
 class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -40,25 +43,20 @@ export function setScenePreference(on: boolean) {
   else setState({ scene: canRender('on') ? 'loading' : 'off' })
 }
 
-export function replayIntro() {
-  live.introSkipped = false
-  storage.set('intro', 'replay', 'session')
-  window.location.assign(window.location.pathname)
-}
-
 export function SceneHost() {
   const scene = useStore('scene')
   const [playIntro, setPlayIntro] = useState(false)
 
   useEffect(() => {
     if (!canRender(storage.get('scene'))) return turnOff()
-    const first = storage.get('intro', 'session') !== 'seen'
-    const play = first && !prefersReducedMotion() && window.scrollY < 80 && !window.location.hash
-    storage.set('intro', 'seen', 'session')
-    setPlayIntro(play)
-    if (!play) setState({ intro: 'done' })
-    // Let the text paint first; the scene is an enhancement.
     const start = () => setState({ scene: 'loading' })
+    const { play, cleanup } = prepareIntro()
+    setPlayIntro(play)
+    if (play) {
+      start()
+      return cleanup
+    }
+    // Let the text paint first; the scene is an enhancement.
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(start, { timeout: 600 })
       return () => window.cancelIdleCallback(id)
@@ -70,6 +68,7 @@ export function SceneHost() {
   if (scene !== 'loading' && scene !== 'on') return null
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+      <div className="intro-light" />
       <SceneBoundary>
         <Suspense fallback={null}>
           <Universe playIntro={playIntro} />

@@ -2,7 +2,8 @@ import { nav } from '../../content/nav'
 import { profile } from '../../content/profile'
 import { useStore } from '../../state/store'
 import { useReducedMotion } from '../../hooks/environment'
-import { replayIntro, setScenePreference } from '../stage/SceneHost'
+import { replayIntro } from '../stage/intro'
+import { setScenePreference } from '../stage/SceneHost'
 
 export function Footer() {
   const scene = useStore('scene')

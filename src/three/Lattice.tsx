@@ -20,6 +20,8 @@ import { siteOf } from '../content/skills'
 import { currentTheme, prefersReducedMotion, type Theme } from '../hooks/environment'
 import { live } from '../state/live'
 import { getState, setState } from '../state/store'
+import * as opening from './intro'
+import { revealPage } from '../components/stage/intro'
 import { CAMERA_Z, VIEW_HEIGHT, readScroll, smooth } from './layout'
 import { applyTheme, atomMaterial, bondMaterial, dustMaterial, haloMaterial, shared } from './materials'
 
@@ -27,19 +29,15 @@ const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
 const Z = new Vector3(0, 0, 1)
 const IDENTITY = new Quaternion()
-const INTRO_SECONDS = 3.6
+/** Bonds, plus one light trail per atom during the intro. */
+const INSTANCES = MAX_BONDS + ATOMS
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 /** All per-frame state, allocated once. */
 function createSimulation() {
   const random = seeded(7)
-  const gas = new Float32Array(ATOMS * 3)
-  const spread = [2.9, 2.3, 2.6] // fills the intro camera view without leaving it
-  for (let i = 0; i < gas.length; i++) gas[i] = (random() - 0.5) * spread[i % 3] + (i % 3 ? 0 : 0.4)
   return {
-    gas,
     delay: Float32Array.from({ length: ATOMS }, () => random()),
     orbit: new Float32Array((ATOMS - METALS) * 3),
     orbitSize: new Float32Array(ATOMS - METALS).fill(1),
@@ -56,6 +54,10 @@ function createSimulation() {
     hops: null as number[] | null,
     pulseTime: 0,
     introTime: -1,
+    introRate: 1,
+    /** Where each atom was a moment ago, for the light trails of the intro. */
+    flight: new Float32Array(3),
+    trail: new Float32Array(3),
     shown: 0,
     theme: '' as Theme | '',
     parallaxX: 0,
@@ -67,6 +69,7 @@ function createSimulation() {
 const q = new Quaternion()
 const v = new Vector3()
 const w = new Vector3()
+const mid = new Vector3()
 const scaleVector = new Vector3()
 const matrix = new Matrix4()
 
@@ -86,11 +89,11 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     const atoms = new InstancedMesh(atomGeometry, atomMaterial, ATOMS)
 
     const bondGeometry = new CylinderGeometry(1, 1, 1, 6, 1, true)
-    const ends = dynamic(new InstancedBufferAttribute(new Float32Array(MAX_BONDS * 4), 4))
-    const fade = dynamic(new InstancedBufferAttribute(new Float32Array(MAX_BONDS), 1))
+    const ends = dynamic(new InstancedBufferAttribute(new Float32Array(INSTANCES * 4), 4))
+    const fade = dynamic(new InstancedBufferAttribute(new Float32Array(INSTANCES), 1))
     bondGeometry.setAttribute('aEnds', ends)
     bondGeometry.setAttribute('aFade', fade)
-    const bonds = new InstancedMesh(bondGeometry, bondMaterial, MAX_BONDS)
+    const bonds = new InstancedMesh(bondGeometry, bondMaterial, INSTANCES)
 
     const haloGeometry = new BufferGeometry()
     const haloPosition = dynamic(new BufferAttribute(sim.position, 3))
@@ -110,13 +113,7 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
 
   useEffect(() => {
     sim.labels = [...document.querySelectorAll<HTMLElement>('[data-atom]')]
-    const skip = () => {
-      live.introSkipped = true
-    }
-    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
-    events.forEach((e) => window.addEventListener(e, skip, { passive: true }))
     return () => {
-      events.forEach((e) => window.removeEventListener(e, skip))
       parts.atoms.geometry.dispose()
       parts.bonds.geometry.dispose()
       parts.haloGeometry.dispose()
@@ -139,29 +136,37 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     const free = mix(from.free ? 1 : 0, to.free ? 1 : 0, t)
     const unit = VIEW_HEIGHT / size.height
 
-    const theme = currentTheme()
-    if (theme !== sim.theme) applyTheme((sim.theme = theme))
-
-    // --- Intro: a gas of atoms relaxes into the crystal while the camera pulls out.
-    let intro = 1
+    // --- Intro clock. It follows real time, so a slow device drops frames, not pace.
+    let u = opening.INTRO_END
     if (playIntro && getState().intro !== 'done') {
       if (sim.introTime < 0) {
         sim.introTime = 0
+        document.documentElement.dataset.intro = 'play'
         setState({ intro: 'playing' })
+      } else {
+        if (live.introSkipped && sim.introRate === 1) sim.introRate = Math.max(1, (opening.INTRO_END - sim.introTime) / 0.6)
+        sim.introTime += Math.min(rawDelta, 0.1) * sim.introRate
       }
-      sim.introTime += dt * (live.introSkipped ? 6 : 1)
-      intro = Math.min(1, sim.introTime / INTRO_SECONDS)
-      if (intro >= 1) setState({ intro: 'done' })
+      u = Math.min(opening.INTRO_END, sim.introTime)
+      if (u >= opening.INTRO_REVEAL) revealPage()
+      if (u >= opening.INTRO_END) setState({ intro: 'done' })
     }
-    const settle = easeInOut(intro)
+    const opened = u >= opening.INTRO_END
+    const glide = opening.glide(u)
+
+    // The intro is always dark; the visitor's theme fades in as the page arrives.
+    const theme = document.documentElement.dataset.intro ? 'dark' : currentTheme()
+    applyTheme(theme, sim.theme ? damp(opened ? 30 : 5, dt) : 1)
+    sim.theme = theme
     sim.shown += (1 - sim.shown) * damp(2.5, dt)
 
     // --- Placement
     const px = mix(a.x, b.x, t)
     const py = mix(a.y, b.y, t)
     live.zoom += (Math.min(1.7, Math.max(0.7, live.zoom)) - live.zoom) * damp(8, dt)
-    const scale = mix(a.scale, b.scale, t) * unit * mix(1, live.zoom, crystal)
-    g.position.set((px - size.width / 2) * unit, (size.height / 2 - py) * unit, 0)
+    const placed = mix(a.scale, b.scale, t) * mix(1, live.zoom, crystal)
+    const scale = mix(Math.min(size.width * 0.4, size.height * 0.34) / 1.12, placed, glide) * unit
+    g.position.set((px - size.width / 2) * unit * glide, (size.height / 2 - py) * unit * glide, 0)
     g.scale.setScalar(scale)
 
     // --- Orientation: visitor's turn, momentum, then a return to rest.
@@ -173,9 +178,12 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     live.spinX *= drag
     live.spinY *= drag
     const idle = performance.now() - live.lastTouch > 1400
-    if (!live.dragging && live.facing < 0 && !still) turn.premultiply(q.setFromAxisAngle(Y, 0.14 * free * dt * (getState().selectedSkill ? 0.25 : 1)))
+    if (!live.dragging && live.facing < 0 && !still)
+      turn.premultiply(q.setFromAxisAngle(Y, 0.14 * free * dt * (getState().selectedSkill ? 0.25 : 1)))
     if (idle && !live.dragging) turn.slerp(IDENTITY, damp(2.4 * (1 - free), dt))
-    const sway = still ? 0 : Math.sin(time * 0.45) * 0.16 * (1 - free) * (fromName === 'orbit' && toName !== 'orbit' ? t : toName === 'orbit' ? 1 - t : 1)
+    const sway = still
+      ? 0
+      : Math.sin(time * 0.45) * 0.16 * (1 - free) * (fromName === 'orbit' && toName !== 'orbit' ? t : toName === 'orbit' ? 1 - t : 1)
     setTilt(sim.tiltA, from, sway)
     setTilt(sim.tiltB, to, sway)
     g.quaternion.copy(sim.tiltA).slerp(sim.tiltB, t).premultiply(turn)
@@ -185,7 +193,7 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
       q.setFromUnitVectors(v, w.set(0.25, 0.15, 1).normalize())
       turn.premultiply(IDENTITY.clone().slerp(q, still ? 1 : damp(5, dt)))
     }
-    if (settle < 1) g.quaternion.premultiply(q.setFromAxisAngle(Y, (1 - settle) * 1.8))
+    if (!opened) g.quaternion.premultiply(q.setFromAxisAngle(Y, opening.unwind(u)))
     g.updateMatrixWorld()
 
     // --- Project ring follows the cards.
@@ -198,8 +206,7 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
       sim.pulseTime = time
       if (!still) {
         const p = live.pulseAtom
-        for (const n of neighbours[p])
-          for (let c = 0; c < 3; c++) sim.velocity[n * 3 + c] += (cell[n][c] - cell[p][c]) * 3.2
+        for (const n of neighbours[p]) for (let c = 0; c < 3; c++) sim.velocity[n * 3 + c] += (cell[n][c] - cell[p][c]) * 3.2
       }
       live.pulseAtom = -1
     }
@@ -208,7 +215,7 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     const ringed = mix(fromName === 'orbit' ? 1 : 0, toName === 'orbit' ? 1 : 0, t)
     const front = live.orbitCount ? (((Math.round(live.orbitPos) % live.orbitCount) + live.orbitCount) % live.orbitCount) + METALS : -1
     for (let i = 0; i < ATOMS; i++) {
-      let target = 0
+      let target = opened ? 0 : opening.atomGlow(i, u)
       if (i === selected) target = crystal
       else if (selected >= 0 && neighbours[selected].includes(i)) target = 0.35 * crystal
       if (i === hovered || i === live.pulled || i === live.facing) target = Math.max(target, 0.8 * crystal)
@@ -220,19 +227,39 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
       sim.glow[i] += (target - sim.glow[i]) * damp(14, dt)
     }
 
-    // --- Atom positions: formation, spring offsets, then the intro's gas.
+    // --- Atom positions: formation, spring offsets, then the intro's flight path.
     stepSprings(sim, g, unit, size, dt, still)
+    let count = 0
     for (let i = 0; i < ATOMS; i++) {
       const own = smooth(sim.delay[i] * 0.35, 0.65 + sim.delay[i] * 0.35, t)
-      const arrive = smooth(sim.delay[i] * 0.4, 0.6 + sim.delay[i] * 0.4, settle)
+      if (!opened) {
+        opening.flight(i, u, sim.flight, 0)
+        opening.flight(i, u - 0.2, sim.trail, 0)
+      }
       for (let c = 0; c < 3; c++) {
         const k = i * 3 + c
         const shake = still ? 0 : Math.sin(time * (1.6 + sim.delay[i]) + k * 1.9) * 0.011
         const formed = mix(site(sim, fromName, from, i, c), site(sim, toName, to, i, c), own)
-        sim.position[k] = mix(sim.gas[k], formed + sim.offset[k] * crystal + shake, arrive)
+        sim.position[k] = formed + sim.offset[k] * crystal + shake + (opened ? 0 : sim.flight[c])
+      }
+      if (!opened) {
+        v.fromArray(sim.position, i * 3)
+        w.fromArray(sim.trail).sub(mid.fromArray(sim.flight)).negate()
+        const length = w.length()
+        if (opening.hasStarted(i, u) && length > 0.02) {
+          const kind = i < METALS ? 0 : 1
+          matrix.compose(
+            mid.copy(v).addScaledVector(w, -0.5),
+            q.setFromUnitVectors(Y, w.multiplyScalar(1 / length)),
+            scaleVector.set(0.026, length, 0.026),
+          )
+          parts.bonds.setMatrixAt(count, matrix)
+          parts.ends.setXYZW(count, kind, kind, 0, 1)
+          parts.fade.setX(count++, -Math.min(0.9, length * 2.5))
+        }
       }
       const ringSize = mix(1, i < METALS ? 0.42 : 0.85 * sim.orbitSize[i - METALS], ringed)
-      const radius = (i < METALS ? 0.088 : 0.064) * (1 + sim.glow[i] * 0.4) * ringSize
+      const radius = (i < METALS ? 0.088 : 0.064) * (1 + sim.glow[i] * 0.4) * ringSize * (opened ? 1 : opening.atomSize(i, u))
       matrix.compose(v.fromArray(sim.position, i * 3), IDENTITY, scaleVector.setScalar(radius))
       parts.atoms.setMatrixAt(i, matrix)
     }
@@ -240,28 +267,33 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     parts.glow.needsUpdate = parts.haloGlow.needsUpdate = parts.haloPosition.needsUpdate = true
 
     // --- Bonds: the old set lets go before the new set forms.
-    let count = 0
-    const addBonds = (formation: Formation, strength: number) => {
+    const addBonds = (formation: Formation, strength: number, growing = false) => {
       if (strength <= 0.01) return
-      for (const [i, j] of formation.bonds) {
+      for (const bond of formation.bonds) {
+        const flip = growing && !opening.landedFirst(bond[0], bond[1])
+        const i = flip ? bond[1] : bond[0]
+        const j = flip ? bond[0] : bond[1]
+        const growth = growing ? opening.bondGrowth(i, j, u) : 1
+        if (growth <= 0) continue
+        const spark = growing ? opening.bondGlow(i, j, u) : 0
         v.fromArray(sim.position, i * 3)
         w.fromArray(sim.position, j * 3).sub(v)
-        const length = w.length()
-        if (length < 1e-4) continue
-        q.setFromUnitVectors(Y, w.multiplyScalar(1 / length))
+        const full = w.length()
+        if (full < 1e-4) continue
+        const length = full * growth
+        q.setFromUnitVectors(Y, w.multiplyScalar(1 / full))
         v.addScaledVector(w, length / 2)
         matrix.compose(v, q, scaleVector.set(0.0125, length, 0.0125))
         parts.bonds.setMatrixAt(count, matrix)
-        parts.ends.setXYZW(count, i < METALS ? 0 : 1, j < METALS ? 0 : 1, sim.glow[i], sim.glow[j])
+        parts.ends.setXYZW(count, i < METALS ? 0 : 1, j < METALS ? 0 : 1, Math.max(sim.glow[i], spark * 0.5), Math.max(sim.glow[j], spark))
         parts.fade.setX(count, strength)
         count++
       }
     }
-    const formed = smooth(0.7, 1, settle)
-    if (from === to) addBonds(from, formed)
+    if (from === to) addBonds(from, 1)
     else {
-      addBonds(from, (1 - smooth(0, 0.45, t)) * formed)
-      addBonds(to, smooth(0.6, 1, t) * formed)
+      addBonds(from, 1 - smooth(0, 0.45, t), !opened && fromName === 'crystal')
+      addBonds(to, smooth(0.6, 1, t))
     }
     parts.bonds.count = count
     parts.bonds.instanceMatrix.needsUpdate = parts.ends.needsUpdate = parts.fade.needsUpdate = true
@@ -271,12 +303,12 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     sim.parallaxX += (mouse * (live.pointerX / size.width - 0.5) * 0.9 - sim.parallaxX) * damp(3, dt)
     sim.parallaxY += (mouse * (0.5 - live.pointerY / size.height) * 0.6 - sim.parallaxY) * damp(3, dt)
     const cam = camera as PerspectiveCamera
-    cam.up.copy(Y).applyAxisAngle(Z, (1 - settle) * 0.5)
-    // The intro opens inside the cloud of atoms, looking at where the crystal will form.
-    const aimX = g.position.x * (1 - settle)
-    const aimY = g.position.y * (1 - settle)
-    cam.position.set(aimX + sim.parallaxX, aimY + sim.parallaxY, mix(8, CAMERA_Z - Math.sin(Math.PI * t) * 1.1, settle))
-    cam.lookAt(aimX, aimY, 0)
+    const back = opening.pullBack(u)
+    cam.up.copy(Y).applyAxisAngle(Z, (1 - back) * 0.35)
+    // The intro opens close to the seed atom, creeps closer, then pulls back.
+    const near = 7.6 - smooth(0, 1.9, u) * 0.7
+    cam.position.set(sim.parallaxX, sim.parallaxY, mix(near, CAMERA_Z - Math.sin(Math.PI * t) * 1.1, back))
+    cam.lookAt(0, 0, 0)
     cam.updateMatrixWorld()
 
     // --- Shared uniforms
@@ -286,13 +318,13 @@ export function Lattice({ playIntro }: { playIntro: boolean }) {
     shared.uSpan.value = scale
     haloMaterial.uniforms.uPixels.value = (scale / unit) * 0.62 * gl.getPixelRatio()
     const dust = dustMaterial.uniforms
-    dust.uOrder.value = Math.min(crystal, settle)
+    dust.uOrder.value = Math.min(crystal, opening.dustOrder(u))
     dust.uScroll.value = still ? 0 : (window.scrollY / size.height) * 1.4
     dust.uPixels.value = 3.1 * gl.getPixelRatio()
-    dust.uStrength.value = sim.shown * (theme === 'dark' ? 0.85 : 0.6)
+    dust.uStrength.value = sim.shown * (theme === 'dark' ? 0.85 : 0.6) * (1 + (1 - glide) * 0.5)
     ;(dust.uLattice.value as Matrix4).copy(g.matrixWorld)
 
-    const labelled = (t < 0.5 ? a.labelled : b.labelled) && crystal > 0.96 && settle > 0.97
+    const labelled = (t < 0.5 ? a.labelled : b.labelled) && crystal > 0.96 && opened
     updateLabels(sim, g, cam, size, labelled, selected, hovered, dt)
   })
 

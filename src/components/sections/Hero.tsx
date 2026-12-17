@@ -14,7 +14,7 @@ function IntroNote() {
   const intro = useStore('intro')
   if (intro !== 'playing') return null
   return (
-    <div className="panel fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 !rounded-full !bg-surface py-2 pr-2 pl-5">
+    <div className="intro-note panel fixed bottom-5 left-1/2 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-4 !rounded-full !bg-surface py-2 pr-2 pl-5">
       <p className="caption">Atoms settling into the crystal</p>
       <button type="button" className="btn" onClick={() => (live.introSkipped = true)}>
         Skip intro
@@ -29,22 +29,21 @@ export function Hero() {
     <section id="home" data-chapter="crystal" aria-label="Introduction" className="relative flex min-h-svh flex-col pt-16">
       <div className="wrap grid flex-1 content-center items-center gap-x-8 lg:grid-cols-[1.05fr_1fr]">
         <div className="pt-8 lg:pt-0">
-          <p className="flex items-center gap-2.5 text-sm font-semibold text-muted">
+          <p className="intro-in flex items-center gap-2.5 text-sm font-semibold text-muted">
             <span className="size-2.5 shrink-0 rounded-full bg-[#3ddc97]" aria-hidden="true" />
             {profile.availability}
           </p>
-          <h1 className="mt-4 text-[clamp(3.75rem,9.5vw,8.25rem)] leading-[0.92] tracking-[-0.02em]">
-            Banda{' '}
-            <br />
+          <h1 className="intro-in mt-4 text-[clamp(3.75rem,9.5vw,8.25rem)] leading-[0.92] tracking-[-0.02em]">
+            Banda <br />
             Karthik
           </h1>
-          <p className="hero-in mt-5 max-w-[34ch] text-lg leading-snug font-semibold text-accent-text sm:text-xl" style={delay(0.35)}>
+          <p className="hero-in mt-5 max-w-[34ch] text-lg leading-snug font-semibold text-accent-text sm:text-xl" style={delay(0.15)}>
             {profile.roles}
           </p>
-          <p className="hero-in mt-4 max-w-[52ch] text-muted" style={delay(0.55)}>
+          <p className="hero-in mt-4 max-w-[52ch] text-muted" style={delay(0.25)}>
             {profile.intro}
           </p>
-          <div className="hero-in mt-7 flex flex-wrap gap-3" style={delay(0.75)}>
+          <div className="hero-in mt-7 flex flex-wrap gap-3" style={delay(0.35)}>
             <a className="btn btn-primary" href="#projects">
               See my work <ArrowDown size={17} aria-hidden="true" />
             </a>
@@ -74,17 +73,19 @@ export function Hero() {
               <AtomLabels />
             </div>
           </Stage>
-          <SkillReadout
-            hint={
-              scene === 'off'
-                ? 'Cubic ZrO₂, the crystal from my research. Pick a skill to see where I used it.'
-                : 'Drag to rotate, or pick an atom to see where I used that skill.'
-            }
-          />
+          <div className="intro-in">
+            <SkillReadout
+              hint={
+                scene === 'off'
+                  ? 'Cubic ZrO₂, the crystal from my research. Pick a skill to see where I used it.'
+                  : 'Drag to rotate, or pick an atom to see where I used that skill.'
+              }
+            />
+          </div>
         </div>
       </div>
 
-      <div className="border-t border-line/70">
+      <div className="intro-in border-t border-line/70">
         <dl className="wrap grid grid-cols-2 gap-x-6 gap-y-4 py-6 md:grid-cols-4">
           {profile.facts.map((f) => (
             <div key={f.label} className="flex flex-col-reverse">

@@ -37,6 +37,8 @@ Project images go in `public/projects/` as `name-640.webp` and `name-1200.webp` 
 | `src/three/layout.ts` | Reads the scroll position and decides where the atoms go |
 | `src/three/Lattice.tsx` | Moves atoms, bonds, camera and labels each frame |
 | `src/three/materials.ts` | Shaders and theme colours |
+| `src/three/intro.ts` | Timing of the opening sequence: flight, bonds, camera, hand-over to the page |
+| `src/components/stage/intro.ts` | When the intro plays, and every way to skip it |
 | `src/components/stage/Stage.tsx` | Drag, momentum, pinch, tap and atom-pulling gestures |
 
 The 3D code loads after the text. Without WebGL 2, with data saver on, or if the scene fails, visitors get a static crystal and the complete page. Reduced-motion settings turn off the intro and ambient movement.

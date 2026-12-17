@@ -26,7 +26,8 @@
   --accent-text: #ffb020;
   color-scheme: dark;
 }
-:root[data-theme='light'] {
+/* The opening sequence is dark for everyone, then hands over to the chosen theme. */
+:root[data-theme='light']:not([data-intro]) {
   --page: #f3f5fc;
   --surface: #ffffff;
   --ink: #0a1128;
@@ -42,6 +43,7 @@
     scroll-behavior: smooth;
     scroll-padding-top: 5rem;
     background: var(--page);
+    transition: background-color 0.9s;
     -webkit-text-size-adjust: 100%;
   }
   body {
@@ -219,6 +221,49 @@
   }
 }
 
+/*
+ * The opening sequence. <html data-intro> is set before first paint and removed
+ * when the crystal glides into place, which lets the page arrive around it.
+ */
+.intro-in {
+  transition:
+    opacity 0.8s var(--ease-settle),
+    transform 0.8s var(--ease-settle);
+}
+:root[data-intro] :is(.intro-in, .hero-in) {
+  opacity: 0;
+  transform: translateY(1rem);
+  pointer-events: none;
+  animation: none;
+}
+/* If the scene never starts, the page shows itself. */
+:root[data-intro='wait'] :is(.intro-in, .hero-in) {
+  animation: intro-failsafe 0.5s 3s forwards;
+}
+@keyframes intro-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+.intro-light {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, rgb(58 82 205 / 0.26), transparent 70%);
+  transition: opacity 1.2s;
+}
+:root[data-intro] .intro-light {
+  opacity: 1;
+}
+.intro-note {
+  transition: opacity 0.4s;
+}
+:root:not([data-intro]) .intro-note {
+  opacity: 0;
+}
+
 /* Atom labels: static positions by default, driven by the 3D scene once it runs. */
 .atom-label {
   position: absolute;
@@ -242,6 +287,10 @@
 .js [data-crystal='pending'],
 .js [data-crystal='loading'] {
   opacity: 0;
+}
+:root[data-intro] [data-crystal] * {
+  opacity: 0;
+  transition: none;
 }
 .atom-label[data-live] {
   position: fixed;

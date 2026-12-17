@@ -90,7 +90,7 @@ export function Header() {
 export function ChapterRail() {
   const active = useActiveSection()
   return (
-    <nav aria-label="Chapters" className="fixed top-1/2 right-4 z-20 hidden -translate-y-1/2 min-[1400px]:block">
+    <nav aria-label="Chapters" className="intro-in fixed top-1/2 right-4 z-20 hidden -translate-y-1/2 min-[1400px]:block">
       <ul className="relative grid before:absolute before:inset-y-3 before:right-[11px] before:w-px before:bg-line">
         {[{ id: 'home', label: 'Home' }, ...nav].map((item) => (
           <li key={item.id}>

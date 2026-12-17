@@ -33,6 +33,17 @@
       document.documentElement.classList.add('js')
       try {
         if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light'
+        // Once per session, at the top of the page, and only where motion and 3D are welcome.
+        if (
+          sessionStorage.getItem('intro') !== 'seen' &&
+          localStorage.getItem('scene') !== 'off' &&
+          !location.hash &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+          !(navigator.connection && navigator.connection.saveData)
+        ) {
+          document.documentElement.dataset.intro = 'wait'
+          /* preload-scene */
+        }
       } catch (e) {}
     </script>
   </head>

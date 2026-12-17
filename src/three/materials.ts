@@ -15,11 +15,11 @@ export const shared = {
   uAlpha: { value: 0 },
   uCentre: { value: 14 },
   uSpan: { value: 1 },
-  uMetal: { value: palettes.dark.metal },
-  uOxygen: { value: palettes.dark.oxygen },
-  uRim: { value: palettes.dark.rim },
-  uPage: { value: palettes.dark.page },
-  uDust: { value: palettes.dark.dust },
+  uMetal: { value: palettes.dark.metal.clone() },
+  uOxygen: { value: palettes.dark.oxygen.clone() },
+  uRim: { value: palettes.dark.rim.clone() },
+  uPage: { value: palettes.dark.page.clone() },
+  uDust: { value: palettes.dark.dust.clone() },
 } satisfies Record<string, IUniform>
 
 /** Atoms further from the viewer sink towards the page colour. */
@@ -69,14 +69,16 @@ export const bondMaterial = new ShaderMaterial({
   depthWrite: false,
   vertexShader: /* glsl */ `
     attribute vec4 aEnds; // kind A, kind B, glow A, glow B
-    attribute float aFade;
+    attribute float aFade; // negative marks a light trail, which tapers to nothing
     varying float vAlong, vFade, vFog;
     varying vec4 vEnds;
     ${depthFog}
     void main() {
       vAlong = position.y + 0.5;
       vEnds = aEnds; vFade = aFade;
-      vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      vec3 p = position;
+      if (aFade < 0.0) p.xz *= vAlong;
+      vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
       vFog = depthFog(mv.z);
       gl_Position = projectionMatrix * mv;
     }`,
@@ -90,6 +92,10 @@ export const bondMaterial = new ShaderMaterial({
       float glow = mix(vEnds.z, vEnds.w, vAlong);
       float message = smoothstep(0.75, 1.0, sin((vAlong - uTime * 0.9) * 12.566)) * glow;
       c = mix(c, uRim, message * 0.7);
+      if (vFade < 0.0) {
+        gl_FragColor = vec4(mix(c, uRim, vAlong * 0.35), uAlpha * -vFade * vAlong * vAlong);
+        return;
+      }
       gl_FragColor = vec4(c, uAlpha * vFade * (0.34 + glow * 0.66) * (1.0 - vFog * 0.75));
     }`,
 })
@@ -163,12 +169,13 @@ export const dustMaterial = new ShaderMaterial({
     }`,
 })
 
-export function applyTheme(theme: Theme) {
+/** Moves the scene's colours towards a theme; an amount of 1 switches at once. */
+export function applyTheme(theme: Theme, amount: number) {
   const p = palettes[theme]
-  shared.uMetal.value = p.metal
-  shared.uOxygen.value = p.oxygen
-  shared.uRim.value = p.rim
-  shared.uPage.value = p.page
-  shared.uDust.value = p.dust
+  shared.uMetal.value.lerp(p.metal, amount)
+  shared.uOxygen.value.lerp(p.oxygen, amount)
+  shared.uRim.value.lerp(p.rim, amount)
+  shared.uPage.value.lerp(p.page, amount)
+  shared.uDust.value.lerp(p.dust, amount)
   haloMaterial.blending = theme === 'dark' ? AdditiveBlending : NormalBlending
 }
