@@ -1,0 +1,325 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-link: var(--link);
+  --color-accent: #ffb020;
+  --color-accent-text: var(--accent-text);
+  --color-navy: #0a1128;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root {
+  --page: #050816;
+  --surface: #0d1533;
+  --ink: #eef1ff;
+  --muted: #a3aed6;
+  --line: #232f5c;
+  --link: #a5b4ff;
+  --accent-text: #ffb020;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --page: #f3f5fc;
+  --surface: #ffffff;
+  --ink: #0a1128;
+  --muted: #4d5775;
+  --line: #d3d9ea;
+  --link: #2b45d4;
+  --accent-text: #8a5600;
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    background: var(--page);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--ink);
+    line-height: 1.65;
+    overflow-x: clip;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-navy);
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 78rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .wrap {
+      padding-inline: 2.5rem;
+    }
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.6rem 1.25rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    color: var(--ink);
+    font-size: 0.94rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s,
+      border-color 0.2s,
+      color 0.2s,
+      transform 0.2s;
+  }
+  .btn:hover {
+    border-color: var(--color-accent);
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn-primary {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-navy);
+  }
+  .btn-primary:hover {
+    background: #ffc55a;
+    border-color: #ffc55a;
+  }
+  .btn-icon {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0.2rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--surface) 80%, transparent);
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  button.chip {
+    min-height: 2.5rem;
+    padding-inline: 1rem;
+    transition:
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  button.chip:hover {
+    border-color: var(--color-accent);
+  }
+  button.chip[aria-pressed='true'] {
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-navy);
+  }
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+  }
+  .text-link {
+    color: var(--link);
+    font-weight: 600;
+    text-underline-offset: 0.25em;
+  }
+  .text-link:hover {
+    text-decoration: underline;
+  }
+  .caption {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .field {
+    display: grid;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .field :is(input, select, textarea),
+  .search-input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.9rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 1rem/1.5 var(--font-sans);
+  }
+  .field :is(input, select, textarea):hover,
+  .search-input:hover {
+    border-color: var(--muted);
+  }
+}
+
+/* Content settles into place once, like atoms reaching their site. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(1.5rem);
+}
+.js [data-reveal='in'] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s var(--ease-settle) var(--delay, 0s),
+    transform 0.7s var(--ease-settle) var(--delay, 0s);
+}
+
+.hero-in {
+  animation: hero-in 0.8s var(--ease-settle) var(--delay, 0s) backwards;
+}
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+/* Atom labels: static positions by default, driven by the 3D scene once it runs. */
+.atom-label {
+  position: absolute;
+  left: calc(50% + var(--x) * 40%);
+  top: calc(50% + var(--y) * 40%);
+  transform: translate(-50%, 0.8rem);
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--page) 68%, transparent);
+}
+.atom-label:is([aria-pressed='true'], :focus-visible) {
+  background: var(--color-accent);
+  color: var(--color-navy);
+}
+/* With JavaScript the drawing waits for the decision between 3D and static. */
+.js [data-crystal='pending'],
+.js [data-crystal='loading'] {
+  opacity: 0;
+}
+.atom-label[data-live] {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+dialog.sheet {
+  margin: auto;
+  width: min(56rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+dialog.sheet::backdrop {
+  background: rgb(5 8 22 / 0.78);
+}
+dialog.sheet[open] {
+  animation: sheet 0.35s var(--ease-settle);
+}
+dialog.menu {
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  background: var(--page);
+  color: var(--ink);
+  overflow: auto;
+}
+dialog.menu[open] {
+  animation: sheet 0.25s var(--ease-settle);
+}
+@keyframes sheet {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+html.dialog-open {
+  overflow: hidden;
+}
+
+/* Signals run through the artwork only while someone is looking at that project. */
+.signal {
+  stroke-dasharray: 4 10;
+}
+:is(article:hover, article:focus-within, dialog) .signal {
+  animation: signal 1.2s linear infinite;
+}
+@keyframes signal {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
